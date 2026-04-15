@@ -78,7 +78,7 @@ async def classify_name(name: str = Query(None), client: httpx.AsyncClient = Dep
         )
 
     # Handling 422 - name is not a valid string (contains digits or special chars)
-    if not name.replace(" ", "").isalpha():
+    if not name.replace(" ", "").replace("-", "").isalpha():
         return JSONResponse(
             status_code=422,
             content={"status": "error", "message": "Unprocessable Entity: name is not a string"}

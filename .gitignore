@@ -5,3 +5,4 @@ __pycache__/
 *.pyo
 .idea/
 .python-version
+lessons.txt
