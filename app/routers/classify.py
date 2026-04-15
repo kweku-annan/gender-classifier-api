@@ -17,7 +17,16 @@ async def get_gender(name: str, client: httpx.AsyncClient):
         )
         response.raise_for_status()
         api_data = response.json()
-        return process_genderize_response(api_data)
+        result = process_genderize_response(api_data)
+        if result["edge_case"]:
+            return JSONResponse(
+                status_code=404,
+                content={"status": "error", "message": "No prediction available for the provided name."}
+            )
+        return JSONResponse(
+            status_code=200,
+            content={"status": "success", "data": result["data"]}
+        )
     except httpx.TimeoutException:
         return JSONResponse(
             status_code=502,
@@ -28,6 +37,8 @@ async def get_gender(name: str, client: httpx.AsyncClient):
             status_code=502,
             content={"status": "error", "message": "Upstream or server failure"}
         )
+    except Exception:
+        return {"status": "error", "message": "Upstream or server failure"}
 
 
 def is_confident(response: dict):
@@ -44,6 +55,8 @@ def is_confident(response: dict):
 
 def process_genderize_response(response: dict):
     """Processes the response from genderize.io to return a more user-friendly output"""
+    if response.get("gender", None) is None or response.get("count", 0) <= 0:
+        return {"edge_case": True}
     data = {}
     data["name"] = response.get("name", None)
     data["gender"] = response.get("gender", None)
@@ -52,17 +65,7 @@ def process_genderize_response(response: dict):
     data["processed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data["is_confident"] = is_confident(response)
 
-    if response.get("gender", None) is None or response.get("count", 0) <= 0:
-        return JSONResponse(
-            status_code=200,
-            content={"status": "error", "message": "No prediction available for the provided name."}
-        )
-    processed_response = {"status": "success", "data": data}
-
-    return JSONResponse(
-        status_code=200,
-        content=processed_response
-    )
+    return {"edge_case": False, "data": data}
 
 @router.get("/classify")
 async def classify_name(name: str = Query(None), client: httpx.AsyncClient = Depends(get_client)):
